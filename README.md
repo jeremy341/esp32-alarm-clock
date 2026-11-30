@@ -1,160 +1,51 @@
 # ESP32-S3 Alarm Clock
 
-Custom alarm clock built around an `ESP32-S3-WROOM-1` on a dedicated PCB, with an `ILI9341` display, battery powerer , Website , and USB C for both flashing and charging. The website allows the user to choose from existing presets and change the color of them, to change the UI.
-I created this Project as a birthday gift for my little sister as in the morning i always wake her up and she doesnt have a alarm, I also wanted to gain new skills as i want to become an enginier and build up my CV.
+I wanted to make my little sister an alarm clock that she wouldn’t mind having on her nightstand. The project includes a custom ESP32-S3 PCB and enclosure, an ILI9341 screen, three buttons for the alarm menu, and a browser tool for changing the display preset over USB.
 
+![Front render of the enclosure](images/Case%20Front.png)
 
-## Overview
+## What the firmware does
 
-- `ESP32-S3-WROOM-1`
-- `ILI9341` SPI display
-- `IP5306` power-path, Li-ion charge, and boost stage
-- `LV75533PDBVR` 3.3 V regulator
-- `USBLC6-2SC6` USB ESD protection
-- `2N3904` transistor-driven buzzer stage with `1N4148`
-- `LittleFS` storage for presets and alarms
-- `WebSerial` browser app for preset upload
+The clock renders its own display, lets you set the alarm hour, minute and days with the Menu/Up/Down buttons, and saves the alarm and display preset in LittleFS. At the scheduled time the current code sets a visual indication and logs the trigger. The PCB design includes a buzzer stage, but the checked-in alarm code does not drive it.
 
-## IMAGES
-![Fusion 360](https://github.com/jeremy341/esp32-alarm-clock/blob/main/images/Case%20Front.png)
+The clock keeps time in software. It initializes from the firmware build time and can accept a time-setting packet over USB serial. There is no implemented radio or NTP synchronization in the current firmware. The web UI sends display presets; it does not currently send time-setting packets or flash firmware.
 
-![Fusion 360](https://github.com/jeremy341/esp32-alarm-clock/blob/main/images/Case%20side.png)
+## Build and customize
 
-![Fusion 360](https://github.com/jeremy341/esp32-alarm-clock/blob/main/images/Case%20Back.png)
-
-
-![PCB RENDER](https://github.com/jeremy341/esp32-alarm-clock/blob/main/images/PCB%20renderd.png)
-
-![PCB Routed](https://github.com/jeremy341/esp32-alarm-clock/blob/main/images/PCB%20routed.png)
-
-![PCB Schematic](https://github.com/jeremy341/esp32-alarm-clock/blob/main/images/pcb%20schematic.jpg)
-
-
-
-## Hardware
-
-| Block | Part | Role |
-|---|---|---|
-| MCU | `ESP32-S3-WROOM-1` | Main control, USB serial, UI logic |
-| Display | `ILI9341` | TFT clock UI |
-| USB | USB-C receptacle | Power + USB data |
-| ESD | `USBLC6-2SC6` | Protection for `D+` / `D-` |
-| Power manager | `IP5306` | Li-ion charging and 5 V boost |
-| 3.3 V rail | `LV75533PDBVR` | Logic supply for ESP32-S3 and display |
-| Audio driver | `2N3904` + `1N4148` | GPIO-switched buzzer stage |
-| Storage | `LittleFS` | Preset and alarm persistence |
-
-## Power Path
-
-```text
-USB-C VBUS
-  -> IP5306
-     -> Li-ion charging
-     -> 5V_SYS
-        -> LV75533PDBVR
-           -> 3.3V rail
-              -> ESP32-S3 + ILI9341 + logic
-```
-
-
-
-## Pin Map
-
-### ILI9341
-
-| Signal | GPIO |
-|---|---|
-| `SCK` | `GPIO12` |
-| `MOSI` | `GPIO11` |
-| `MISO` | `GPIO13` |
-| `CS` | `GPIO10` |
-| `DC` | `GPIO9` |
-| `RST` | `GPIO14` |
-| `GND` | `GND` |
-| `VCC` | `3.3V` |
-
-### Buttons
-
-| Function | GPIO | Notes |
-|---|---|---|
-| `RESET` | `EN` | Active low |
-| `BOOT` | `GPIO0` | Hold low during reset for flash mode |
-| `MENU` | `GPIO1` | `INPUT_PULLUP`, switch to GND |
-| `UP` | `GPIO2` | `INPUT_PULLUP`, switch to GND |
-| `DOWN` | `GPIO5` | `INPUT_PULLUP`, switch to GND |
-
-### Other PINS
-
-| Signal | GPIO | Notes |
-|---|---|---|
-| `BUZZER` | `GPIO4` | Drives transistor stage |
-| `USB D-` | `GPIO19` | USB only |
-| `USB D+` | `GPIO20` | USB only |
-
-
-
-## Web App
-
-The browser app is served from `web/` and is intended for Chrome or firefox, browsers with WebSerial support. Its function is choosing of custom ui and flashing `ESP32`.
-
-## Getting Started
+Install PlatformIO, plug in with a USB data cable and run:
 
 ```bash
 cd firmware
 pio run
 pio run -t upload
-pio run -t uploadfs
+pio device monitor
 ```
+
+The [PlatformIO configuration](firmware/platformio.ini) uses the Arduino framework and ESP32-S3 DevKitC-1 target. Close the serial monitor before opening the same device in your browser. To preview and send a preset, run this separately from the repository root:
 
 ```bash
 cd web
 python -m http.server 8000
 ```
 
-Then open [http://localhost:8000](http://localhost:8000) in Chrome or Edge.
+Open [localhost:8000](http://localhost:8000) in desktop Chrome or Edge with Web Serial. Choose the layout, theme and clock style, connect the device, then apply the preset. The browser sends a packet at 115200 baud; the firmware checks its CRC and saves valid presets. Watch the device log when checking that a change took effect. [Wire format](protocol/format.md)
 
+## Board and enclosure
 
+The board design uses an ESP32-S3-WROOM-1, ILI9341 SPI TFT and an IP5306 charging/boost stage for a single Li-ion cell. USB-C carries power and data, with USBLC6-2SC6 ESD protection. The TLV75533 supplies 3.3 V logic. A 2N3904 and 1N4148 make up the buzzer driver on the schematic.
 
+| Connection | Pins |
+| --- | --- |
+| ILI9341 | SCK 12, MOSI 11, MISO 13, CS 10, DC 9, RST 14 |
+| Buttons | Menu 1, Up 2, Down 5; Boot 0, Reset EN |
+| USB data | D− 19, D+ 20 |
+| Buzzer circuit | GPIO 4 on the hardware design |
 
+- [KiCad source](PCB/) · [Gerber archive](hardware/gerbers.zip) · [Parts list](BOM/bom.csv)
+- [Case CAD and print files](cad/) · [Side](images/Case%20side.png) · [Back](images/Case%20Back.png)
+- [PCB render](images/PCB%20renderd.png) · [Routing](images/PCB%20routed.png) · [Schematic](images/pcb%20schematic.jpg)
+- [Build journal](ESP32%20alarm%20clock%20journal.md)
 
-## Bill of Materials (BOM)
+The repo contains two PCB layout copies with differing files. Check the board revision against the Gerbers and schematic before ordering anything; the renders are design documentation, not a production or battery-runtime validation.
 
-| Part Name | Distributor | Qty | LCSC Part # / Spec | Link | Price |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **ESP32-S3-WROOM-1** | LCSC | 1 | C2913202 | [Link](https://www.lcsc.com/product-detail/C2913202.html) | $4.95 |
-| **IP5306** | LCSC | 1 | C181552 | [Link](https://www.lcsc.com/product-detail/C181552.html) | $3.95 |
-| **ILI9341 Display** | Aliexpress | 1 | 2.8" SPI TFT | [Link](https://de.aliexpress.com/item/1005009761383945.html) | $5.79 |
-| **3000 mAh LiPo Battery** | Aliexpress | 1 | 3.7V Cell | [Link](https://de.aliexpress.com/item/1005009240348340.html) | $14.99 |
-| **Custom PCB** | JLCPCB | 1 | 2-Layer FR4 | [Link](https://jlcpcb.com/) | $6.40 |
-| **Mechanical Switch (UP)** | Aliexpress | 1 | Gateron/Akko Style | [Link](https://de.aliexpress.com/item/1005011838889689.html) | $0.00* |
-| **Mechanical Switch (DOWN)** | Aliexpress | 1 | Gateron/Akko Style | [Link](https://de.aliexpress.com/item/1005011838889689.html) | $2.73 |
-| **Mechanical Switch (Menu)** | Aliexpress | 1 | Gateron/Akko Style | [Link](https://de.aliexpress.com/item/1005011838889689.html) | $0.00* |
-| **TLV75533PDBV** | LCSC | 1 | C404027 | [Link](https://www.lcsc.com/product-detail/C404027.html) | $0.62 |
-| **USBLC6-2SC6** | LCSC | 1 | C7519 | [Link](https://www.lcsc.com/product-detail/C7519.html) | $0.76 |
-| **USB-C Port (16P)** | LCSC | 1 | C165948 | [Link](https://www.lcsc.com/product-detail/C165948.html) | $0.85 |
-| **Passive Buzzer** | LCSC | 1 | C409842 | [Link](https://www.lcsc.com/product-detail/C409842.html) | $0.71 |
-| **Battery Connector** | LCSC | 1 | C22360303 | [Link](https://www.lcsc.com/product-detail/C22360303.html) | $0.35 |
-| **2N3904 Transistor** | LCSC | 1 | C2874602 | [Link](https://www.lcsc.com/product-detail/C2874602.html) | $0.54 |
-| **1N4148 Diode** | LCSC | 1 | C85057 | [Link](https://www.lcsc.com/product-detail/C85057.html) | $0.62 |
-| **2.2 µH Inductor** | LCSC | 1 | C7427099 | [Link](https://www.lcsc.com/product-detail/C7427099.html) | $0.40 |
-| **100nF Capacitor** | LCSC | 1 | C49678 | [Link](https://www.lcsc.com/product-detail/C49678.html) | $0.53 |
-| **10uF Capacitor** | LCSC | 5 | C15850 | [Link](https://www.lcsc.com/product-detail/C15850.html) | $0.41 |
-| **1uF Capacitor** | LCSC | 1 | C28323 | [Link](https://www.lcsc.com/product-detail/C28323.html) | $0.28 |
-| **5.1K Resistor** | LCSC | 2 | C714010 | [Link](https://www.lcsc.com/product-detail/C714010.html) | $0.74 |
-| **22Ω Resistor** | LCSC | 2 | C3009224 | [Link](https://www.lcsc.com/product-detail/C3009224.html) | $0.41 |
-| **1k Resistor** | LCSC | 1 | C713997 | [Link](https://www.lcsc.com/product-detail/C713997.html) | $0.77 |
-| **10K Resistor** | LCSC | 2 | C119347 | [Link](https://www.lcsc.com/product-detail/C119347.html) | $0.56 |
-| **System Button (BOOT)** | LCSC | 1 | C42416254 | [Link](https://www.lcsc.com/product-detail/C42416254.html) | $1.46 |
-| **System Button (RESET)** | LCSC | 1 | C42416254 | [Link](https://www.lcsc.com/product-detail/C42416254.html) | $0.00* |
-| **System Button (KEY)** | LCSC | 1 | C42416254 | [Link](https://www.lcsc.com/product-detail/C42416254.html) | $0.00* |
-
-*\*Note: 1 often just shows the minimum quantity availaiable so its just the minimum included in a single pack price, also the $0.00 are duplicates so they are alredy included in the pack of similar items such as the buttons.*
-
-
-This Project was aided by Ai in the communication between the firmware and the webserial and the creation of the webapp, the rest is self written.
-
-## License
-
-This project is licensed under the **MIT License**. This means you are free to use, modify, and distribute the software and hardware designs, as long as you include the original copyright notice. 
-
-See the [LICENSE](LICENSE) file for the full text.
+I used AI assistance for parts of the browser app and serial communication. [MIT license](LICENSE)
